@@ -1,12 +1,17 @@
-
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import { connectDB } from "./config/db";
+import { toNodeHandler } from "better-auth/node";
+import { connectDB } from "./config/db.js";
+import { createAuth } from "./lib/auth.js";
 
-dotenv.config();
+
+import {
+  authenticate,
+  authorizeRoles,
+} from "./middleware/auth.middleware.js";
 
 const app = express();
+
 const PORT = process.env.PORT || 5000;
 
 app.use(
@@ -16,28 +21,31 @@ app.use(
   })
 );
 
-app.use(express.json());
-
-app.get("/", (_req, res) => {
-  res.send("RedBridge API is running!");
-});
-
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "RedBridge server is healthy",
-  });
-});
-
 const startServer = async () => {
   try {
-    await connectDB();
+    const db = await connectDB();
+
+    const auth = createAuth(db);
+
+    // BetterAuth routes (Express 5)
+    app.all("/api/auth/*splat", toNodeHandler(auth));
+
+    // JSON middleware must come after BetterAuth
+    app.use(express.json());
+
+    app.get("/", (_req, res) => {
+      res.send("RedBridge API is running");
+    });
+
+    app.get("/api/health", (_req, res) => {
+      res.json({ success: true, message: "Server is healthy" });
+    });
 
     app.listen(PORT, () => {
       console.log(`RedBridge server running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Server startup failed:", error);
+    console.error("Failed to start server:", error);
     process.exit(1);
   }
 };

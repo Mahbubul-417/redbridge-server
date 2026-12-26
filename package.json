@@ -1,6 +1,7 @@
 {
   "name": "redbridge-server",
   "version": "1.0.0",
+  "type": "module",
   "description": "RedBridge Blood Donation Platform API",
   "main": "dist/server.js",
   "scripts": {
@@ -9,10 +10,12 @@
     "start": "node dist/server.js"
   },
   "dependencies": {
+    "@better-auth/mongo-adapter": "^1.7.32",
     "better-auth": "latest",
     "cors": "latest",
     "dotenv": "latest",
     "express": "latest",
+    "jose": "^6.3.1",
     "mongodb": "latest"
   },
   "devDependencies": {
