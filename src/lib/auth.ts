@@ -59,6 +59,7 @@ export const createAuth = (db: Db) => {
         jwt: {
           definePayload: ({ user }) => ({
             id: user.id,
+            name: user.name,
             email: user.email,
             role: user.role,
             status: user.status,

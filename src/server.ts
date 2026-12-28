@@ -3,7 +3,8 @@ import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { connectDB } from "./config/db.js";
 import { createAuth } from "./lib/auth.js";
-
+import donationRoutes from "./routes/donation.routes.js";
+import userRoutes from "./routes/user.routes.js";
 
 import {
   authenticate,
@@ -32,7 +33,8 @@ const startServer = async () => {
 
     // JSON middleware must come after BetterAuth
     app.use(express.json());
-
+    app.use("/api/users", userRoutes);
+    app.use("/api/donation-requests", donationRoutes);
     app.get("/", (_req, res) => {
       res.send("RedBridge API is running");
     });

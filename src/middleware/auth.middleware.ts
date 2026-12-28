@@ -50,11 +50,11 @@ export const authenticate = async (
 
     res.locals.authUser = {
       id: payload.sub,
+      name: typeof payload.name === "string" ? payload.name : "",
       email: payload.email,
       role: payload.role,
       status: payload.status,
     };
-
     next();
   } catch {
     return res.status(401).json({
