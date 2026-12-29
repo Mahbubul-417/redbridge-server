@@ -76,3 +76,51 @@ export const updateUser = async (req: Request, res: Response) => {
   }
   
 };
+
+export const getDashboardStats = async (_req: Request, res: Response) => {
+  try {
+    const user = res.locals.authUser;
+
+    if (user.role !== "admin" && user.role !== "volunteer") {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission",
+      });
+    }
+
+    const db = await connectDB();
+
+    const totalDonors = await db.collection("user").countDocuments({
+      role: "donor",
+    });
+
+    const totalDonationRequests = await db
+      .collection("donationRequests")
+      .countDocuments();
+
+    const fundingResult = await db.collection("fundings").aggregate([
+      {
+        $group: {
+          _id: null,
+          totalFunding: { $sum: "$amount" },
+        },
+      },
+    ]).toArray();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalDonors,
+        totalDonationRequests,
+        totalFunding: fundingResult[0]?.totalFunding || 0,
+      },
+    });
+  } catch (error) {
+    console.error("Dashboard stats error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to get dashboard statistics",
+    });
+  }
+};
