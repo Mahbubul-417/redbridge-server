@@ -94,23 +94,27 @@ export const getPendingDonationRequests = async (_req: Request, res: Response) =
 };
 
 // Donor's own requests
+// Get logged-in user's own requests
 export const getMyDonationRequests = async (_req: Request, res: Response) => {
   try {
     const user = res.locals.authUser;
-
-    if (user.role !== "donor") {
-      return res.status(403).json({ success: false, message: "Only donors can view their requests" });
-    }
 
     const data = await (await getCollection())
       .find({ requesterId: user.id })
       .sort({ createdAt: -1 })
       .toArray();
 
-    return res.status(200).json({ success: true, data });
+    return res.status(200).json({
+      success: true,
+      data,
+    });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ success: false, message: "Failed to fetch requests" });
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch requests",
+    });
   }
 };
 
