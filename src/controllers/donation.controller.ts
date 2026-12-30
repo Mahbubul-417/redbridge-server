@@ -237,6 +237,7 @@ export const deleteDonationRequest = async (req: Request, res: Response) => {
 };
 
 // Update donation status
+
 export const updateDonationStatus = async (req: Request, res: Response) => {
   try {
     const user = res.locals.authUser;
@@ -244,39 +245,101 @@ export const updateDonationStatus = async (req: Request, res: Response) => {
     const { status } = req.body;
 
     if (typeof id !== "string" || !ObjectId.isValid(id)) {
-      return res.status(400).json({ success: false, message: "Invalid request ID" });
-    }
-
-    if (!["pending", "inprogress", "done", "canceled"].includes(status)) {
-      return res.status(400).json({ success: false, message: "Invalid status" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request ID",
+      });
     }
 
     const collection = await getCollection();
     const request = await collection.findOne({ _id: new ObjectId(id) });
 
     if (!request) {
-      return res.status(404).json({ success: false, message: "Request not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Request not found",
+      });
     }
 
     if (user.role === "donor") {
-      if (request.requesterId !== user.id || request.status !== "inprogress" || !["done", "canceled"].includes(status)) {
-        return res.status(403).json({ success: false, message: "You cannot make this status change" });
+      if (status === "inprogress") {
+        if (user.status !== "active") {
+          return res.status(403).json({
+            success: false,
+            message: "Your account is blocked",
+          });
+        }
+
+        if (request.requesterId === user.id) {
+          return res.status(403).json({
+            success: false,
+            message: "You cannot donate to your own request",
+          });
+        }
+
+        if (request.status !== "pending") {
+          return res.status(403).json({
+            success: false,
+            message: "This request is no longer available",
+          });
+        }
+      } else if (
+        request.requesterId !== user.id ||
+        request.status !== "inprogress" ||
+        !["done", "canceled"].includes(status)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot make this status change",
+        });
       }
     } else if (!["admin", "volunteer"].includes(user.role)) {
-      return res.status(403).json({ success: false, message: "Permission denied" });
+      return res.status(403).json({
+        success: false,
+        message: "Permission denied",
+      });
+    } else if (!["pending", "inprogress", "done", "canceled"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status",
+      });
     }
 
-    await collection.updateOne(
-      { _id: new ObjectId(id) },
-      { $set: { status, updatedAt: new Date() } }
+    const result = await collection.updateOne(
+      {
+        _id: new ObjectId(id),
+        ...(user.role === "donor" && status === "inprogress"
+          ? { status: "pending" }
+          : {}),
+      },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
     );
 
-    return res.status(200).json({ success: true, message: "Status updated successfully" });
+    if (result.modifiedCount === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Request status could not be updated",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Status updated successfully",
+    });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ success: false, message: "Failed to update status" });
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update status",
+    });
   }
 };
+
 export const getAllDonationRequests = async (_req: Request, res: Response) => {
   try {
     const user = res.locals.authUser;
