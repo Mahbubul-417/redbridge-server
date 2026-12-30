@@ -297,3 +297,106 @@ export const getDashboardStats = async (_req: Request, res: Response) => {
     });
   }
 };
+
+
+export const searchDonors = async (req: Request, res: Response) => {
+  try {
+    const { bloodGroup, district, upazila } = req.query;
+
+    if (
+      typeof bloodGroup !== "string" ||
+      typeof district !== "string" ||
+      typeof upazila !== "string" ||
+      !bloodGroup.trim() ||
+      !district.trim() ||
+      !upazila.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Blood group, district and upazila are required",
+      });
+    }
+
+    const validBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    if (!validBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid blood group",
+      });
+    }
+
+    const db = await connectDB();
+
+    const donors = await db.collection("user")
+      .find({
+        role: "donor",
+        status: "active",
+        bloodGroup,
+        district: { $regex: `^${district.trim()}$`, $options: "i" },
+        upazila: { $regex: `^${upazila.trim()}$`, $options: "i" },
+      })
+      .project({
+        name: 1,
+        image: 1,
+        bloodGroup: 1,
+        district: 1,
+        upazila: 1,
+      })
+      .toArray();
+
+    return res.status(200).json({
+      success: true,
+      data: donors,
+    });
+  } catch (error) {
+    console.error("Donor search error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search donors",
+    });
+  }
+};
+
+
+export const getDonorLocations = async (_req: Request, res: Response) => {
+  try {
+    const db = await connectDB();
+
+    const locations = await db.collection("user")
+      .find({
+        role: "donor",
+        status: "active",
+        district: { $exists: true, $ne: "" },
+        upazila: { $exists: true, $ne: "" },
+      })
+      .project({
+        district: 1,
+        upazila: 1,
+      })
+      .toArray();
+
+    const districts = [...new Set(
+      locations.map((user) => user.district as string)
+    )].sort();
+
+    const upazilas = [...new Set(
+      locations.map((user) => user.upazila as string)
+    )].sort();
+
+    return res.status(200).json({
+      success: true,
+      data: { districts, upazilas },
+    });
+  } catch (error) {
+    console.error("Donor locations error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load donor locations",
+    });
+  }
+};
