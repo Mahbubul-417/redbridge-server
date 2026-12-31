@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
@@ -6,6 +7,7 @@ import { createAuth } from "./lib/auth.js";
 import donationRoutes from "./routes/donation.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import fundingRoutes from "./routes/funding.routes.js";
+import chatbotRoutes from "./routes/chatbot.routes.js";
 
 import {
   authenticate,
@@ -38,6 +40,7 @@ const startServer = async () => {
     app.use("/api/users", userRoutes);
     app.use("/api/donation-requests", donationRoutes);
     app.use("/api/funding", fundingRoutes);
+    app.use("/api/chatbot", chatbotRoutes);
 
     app.get("/", (_req, res) => {
       res.send("RedBridge API is running");
