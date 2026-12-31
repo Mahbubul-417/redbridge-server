@@ -64,59 +64,62 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
     }
 };
 
+
 export const verifyCheckoutSession = async (req: Request, res: Response) => {
-  try {
-    const user = res.locals.authUser;
-    const { sessionId } = req.body;
+    try {
+        const { sessionId } = req.body;
 
-    if (typeof sessionId !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Session ID is required",
-      });
+        if (typeof sessionId !== "string" || !sessionId) {
+            return res.status(400).json({
+                success: false,
+                message: "Session ID is required",
+            });
+        }
+
+        const stripe = getStripe();
+        const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+        if (
+            session.payment_status !== "paid" ||
+            !session.metadata?.userId
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment not verified",
+            });
+        }
+
+        const db = await connectDB();
+
+        await db.collection("fundings").updateOne(
+            { stripeSessionId: session.id },
+            {
+                $setOnInsert: {
+                    userId: session.metadata.userId,
+                    email:
+                        session.customer_details?.email ||
+                        session.customer_email ||
+                        "",
+                    amount: session.amount_total,
+                    currency: session.currency,
+                    stripeSessionId: session.id,
+                    createdAt: new Date(),
+                },
+            },
+            { upsert: true }
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Payment verified successfully",
+        });
+    } catch (error) {
+        console.error("Payment verification error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Payment verification failed",
+        });
     }
-
-    const stripe = getStripe();
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-
-    if (
-      session.payment_status !== "paid" ||
-      session.metadata?.userId !== user.id
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Payment not verified",
-      });
-    }
-
-    const db = await connectDB();
-
-    await db.collection("fundings").updateOne(
-      { stripeSessionId: session.id },
-      {
-        $setOnInsert: {
-          userId: user.id,
-          email: user.email,
-          amount: session.amount_total,
-          currency: session.currency,
-          stripeSessionId: session.id,
-          createdAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Payment verified successfully",
-    });
-  } catch (error) {
-    console.error("Payment verification error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Payment verification failed",
-    });
-  }
 };
 
 export const getFundings = async (_req: Request, res: Response) => {
