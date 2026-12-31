@@ -1,5 +1,6 @@
 
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware, APIError } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 import type { Db } from "mongodb";
@@ -23,6 +24,30 @@ export const createAuth = (db: Db) => {
         sameSite: "none",
         secure: true,
       },
+    },
+
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email") {
+          return;
+        }
+
+        const email = ctx.body?.email;
+
+        if (typeof email !== "string") {
+          return;
+        }
+
+        const user = await db.collection("user").findOne({
+          email: email.toLowerCase(),
+        });
+
+        if (user?.status === "blocked") {
+          throw new APIError("FORBIDDEN", {
+            message: "Your account has been blocked. Please contact the administrator.",
+          });
+        }
+      }),
     },
 
     emailAndPassword: {
