@@ -1,6 +1,8 @@
 
 import type { Request, Response, NextFunction } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { connectDB } from "../config/db.js";
+import { ObjectId } from "mongodb";
 
 const authUrl = process.env.BETTER_AUTH_URL;
 
@@ -34,14 +36,24 @@ export const authenticate = async (
       audience: authUrl,
     });
 
-    if (!payload.sub || typeof payload.role !== "string") {
+    if (
+      !payload.sub ||
+      typeof payload.sub !== "string" ||
+      !ObjectId.isValid(payload.sub)
+    ) {
       return res.status(401).json({
         success: false,
         message: "Invalid token",
       });
     }
 
-    if (payload.status !== "active") {
+    const db = await connectDB();
+
+    const user = await db.collection("user").findOne({
+      _id: new ObjectId(payload.sub),
+    });
+
+    if (!user || user.status !== "active") {
       return res.status(403).json({
         success: false,
         message: "Your account is blocked",
@@ -49,14 +61,17 @@ export const authenticate = async (
     }
 
     res.locals.authUser = {
-      id: payload.sub,
-      name: typeof payload.name === "string" ? payload.name : "",
-      email: payload.email,
-      role: payload.role,
-      status: payload.status,
+      id: user._id.toString(),
+      name: typeof user.name === "string" ? user.name : "",
+      email: user.email,
+      role: user.role,
+      status: user.status,
     };
+
     next();
-  } catch {
+  } catch (error) {
+    console.error("Authentication error:", error);
+
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",
